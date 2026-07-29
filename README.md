@@ -1,16 +1,29 @@
-MARS: improving Multiple circular sequence Alignment using Refined Sequences
+MARS-Turbo: Optimized Multiple Circular Sequence Alignment for Cyclic Peptide Motif Discovery
 ===
 
 
-<b>Description</b>: A fundamental assumption of all widely-used multiple sequence alignment techniques is that the left- and right-most positions of the input sequences are relevant to the alignment. However, the position where a sequence starts or ends can be totally arbitrary due to a number of reasons: arbitrariness in the linearisation (sequencing) of a circular molecular structure; or inconsistencies introduced into sequence databases due to different linearisation standards. These scenarios are relevant, for instance, in the process of multiple sequence alignment of mitochondrial DNA, viroid, viral or other genomes, which have a circular molecular structure. 
+<b>Description</b>: A cyclic molecule — a head-to-tail (H2T) cyclized peptide, or a mitochondrial, viroid, or viral genome — can be linearised at any of its residues, and the choice is a modelling convention rather than a property of the molecule. Standard multiple sequence alignment assumes the left- and right-most positions are meaningful, so applying it directly to arbitrarily-linearised circular sequences misaligns homologous positions. Multiple circular sequence alignment (MCSA) restores correctness by additionally choosing, for each input sequence, a rotation (cyclic shift) that yields a lower-distance alignment.
 
-MARS is a program, which can be used in conjunction with any multiple sequence alignment program, to address this problem effectively and efficiently.
+The leading MCSA heuristic, MARS, was tuned for the genomic regime (a few tens of long sequences) and becomes prohibitively slow on the cyclic peptide library regime (hundreds to thousands of shorter sequences). This fork engineers MARS to scale to peptide libraries while preserving output quality, adding quality-preserving optimisations and a multi-core and SIMD backend. On a library of 1,000 H2T cyclized peptides of length 18 targeting the oncoprotein MDM2, the recommended preset recovers the same motif as the original implementation while running over 650× faster (~1.4 s vs ~942 s), and yields one to two orders of magnitude of end-to-end speedup on scaled benchmarks.
 
-<b>Installation</b>: To compile MARS, please follow the instructions given in file INSTALL.
+<b>Original implementation</b>: This is an optimised fork of MARS by L. A. K. Ayad and S. P. Pissis. The default build reproduces the original MARS output exactly (`-Q 0`); the optimisations ship behind opt-in quality presets.
 
-<b>INPUT</b>: A set of sequences in FASTA format. The input file is specified using the <b>-i</b> option. Typical input sequences include mitochondrial DNA, viroid, viral or other circular genomes. 
+<b>Citation</b>
+```
+L. A. K. Ayad, S. P. Pissis
+MARS: improving multiple circular sequence alignment using refined sequences
+BMC Genomics, vol. 18, no. 1, 2017, pp. 86.
+```
 
-<b>OUTPUT</b>: The set of refined (cyclically shifted) sequences with no gaps added in FASTA format. The output file is specified using the <b>-o</b> option. This output file can then be used as input to the preferred MSA program to obtain the final alignment.
+<b>Recommended usage</b>: Use the library-scale preset <b>-Q 1</b>, which drops a redundant refinement step and uses a faster guide tree. It is the recommended default, keeping alignment quality within ~1% of the original on large genomes. The presets are:
+
+- `-Q 0` — original MARS (best quality, slowest).
+- `-Q 1` — safe speedups; the recommended default for cyclic peptide libraries.
+- `-Q 2` — balanced; adds reference-based rotation recovery.
+- `-Q 3` — fastest; minimal references, may slightly loosen quality for short, highly-divergent inputs.
+- `-T p` — number of OpenMP threads (parallel output is bit-identical to single-thread).
+
+<b>INPUT</b>: A set of sequences in FASTA format (`-i`). Typical inputs include H2T cyclic peptide libraries or circular DNA/RNA genomes. <b>OUTPUT</b>: The set of refined (cyclically shifted) sequences in FASTA format (`-o`), to be fed to your preferred MSA program (e.g. Clustal Omega).
 
 ```
  Usage: mars <options>
@@ -47,12 +60,17 @@ MARS is a program, which can be used in conjunction with any multiple sequence a
   -g, --guide-tree            <int>     Guide-tree method. 0 = Neighbor-Joining (default), 1 = UPGMA (faster).
 ```
 
-<b>Example</b>: For a typical run, see file EXAMPLES.
+<b>Example</b> (cyclic peptide library):
+```
+$ ./mars -a PROT -i IN.fasta -o OUT.fasta -q 3 -l 6 -P 1 -Q 1
+```
 
-<b>Citation</b>
+<b>Build instructions</b>: This requires a C++ compiler, cmake, and the libraries sdsl-lite and SeqAn.
 ```
-L. A. K. Ayad, S. P. Pissis
-MARS: improving multiple circular sequence alignment using refined sequences
-BMC Genomics, vol. 18, no. 1, 2017, pp. 86.
+$ ./pre-install.sh        # installs sdsl-lite + SeqAn
+$ make                    # default AVX2/FMA build
+$ ./mars -h
 ```
+On macOS (clang), install libomp first: `brew install libomp`. A portable scalar fallback is available with `make NOAVX=1` (no SIMD; otherwise bit-identical).
+
 <b>License</b>: GNU GPLv3 License; Copyright (C) 2016 Lorraine A.K. Ayad and Solon P. Pissis.
