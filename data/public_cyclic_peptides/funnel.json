@@ -1,0 +1,26 @@
+{
+  "cyclicpepedia": {
+    "downloaded_rows": 8751,
+    "with_chain": 7955,
+    "cyclo_prefix": 1140,
+    "ht_closure": 1140,
+    "all_residues_mappable": 410,
+    "length_12_30": 21,
+    "dropped_short_8_11": 153,
+    "unique_canonical": 18
+  },
+  "cybase": {
+    "class_entries": 1067,
+    "standard_alphabet": 1043,
+    "length_12_30": 517,
+    "dropped_short_8_11": 101,
+    "unique_canonical": 498
+  },
+  "final": {
+    "n_final": 516,
+    "len_min": 12,
+    "len_median": 30.0,
+    "len_max": 30,
+    "len_mean": 29.14
+  }
+}
