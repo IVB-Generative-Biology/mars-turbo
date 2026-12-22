@@ -78,6 +78,64 @@ f2200cd3d217c07f3e279a04f68139a556a1530da1874e5a05355cc204c2c3bf  offsets.csv
 7909bc99f0b18cea9104e6e9610d4551673168cd4e8c94c65d4087c68fcf222e  funnel.json
 ```
 
+## Reproducing the benchmark
+
+`scripts/` contains the benchmarking and evaluation code behind the
+manuscript's public-benchmark results:
+
+| File | Role |
+| --- | --- |
+| `bench_public.py` | runs MARS presets Q0–Q3 and the no-MARS baseline on the rotated input, computes all quality metrics, resumable |
+| `genetic_measures.py` | AVPD (average pairwise distance) on a Clustal Omega alignment |
+
+### Requirements
+
+- MARS built from this repository (the manuscript's benchmarks use commit
+  `7abdb90`: `./pre-install.sh && make`; documented build GCC 11.4.0 with
+  `-mavx2 -mfma -g -O3 -std=c++11 -fopenmp`; `make NOAVX=1` for a scalar build).
+- Clustal Omega (published results used 1.2.4) on `PATH`, or its location in
+  the `CLUSTALO` environment variable.
+- Python 3 with numpy (for `genetic_measures.py`); everything else is stdlib.
+- The MARS binary is taken from the repository root (`mars`), from `PATH`, or
+  from the `MARS_BIN` environment variable.
+
+No absolute paths are hardcoded: tools resolve via `MARS_BIN` / `CLUSTALO` /
+`PATH`, inputs default to the frozen files in this directory (override with
+`BENCH_DATA`), and the thread count defaults to 16 (`BENCH_THREADS`).
+
+### Run
+
+From any working directory (outputs go to `./results` there, or `--out-dir`):
+
+```
+python3 <repo>/data/public_cyclic_peptides/scripts/bench_public.py --dry-run
+python3 <repo>/data/public_cyclic_peptides/scripts/bench_public.py --limit 10 --only Q3 --out-dir smoke
+python3 <repo>/data/public_cyclic_peptides/scripts/bench_public.py
+```
+
+Protocol: `-a PROT -m 0 -q 3 -l 4 -P 1 -T 16` plus `-Q {0,1,2,3}`; three timing
+replicates per preset; one quality run per preset; baseline = Clustal Omega
+directly on the rotated input. `-l 4` is forced by the shortest sequence: MARS
+requires `q < l` and `P*l <= floor(length/3)` per sequence, so with length 12
+and `q=3` the largest valid block length is 4 (the script computes this from
+the data and refuses to run if no valid `l` exists).
+
+Metrics: AVPD on the Clustal Omega MSA of each MARS output; direct Hamming
+AVPD over equal-length pairs of the ungapped output stack (the public set has
+variable lengths); rotation recovery against the curated input frame (exact
+rate and circular variance of the circular errors, i.e. agreement up to one
+global frame; `offsets.csv` supplies the rotation ground truth and is checked
+for coverage). The manuscript's public-benchmark table reports AVPD and
+Hamming; the rotation metrics are diagnostic extras of this script.
+
+### Expected results
+
+Expected quality values are those of the manuscript's public-benchmark table
+(AVPD and Hamming per configuration); they are deterministic for a fixed build
+and input. Runtimes depend on the machine and thread count (published runtimes
+used 16 threads on the authors' benchmark host). A full run takes a few
+minutes, dominated by the three `-Q 0` replicates.
+
 ## Attribution and usage terms
 
 The depositor confirmed permission to publicly redistribute this curated
