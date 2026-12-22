@@ -51,7 +51,7 @@ BMC Genomics, vol. 18, no. 1, 2017, pp. 86.
   -Q, --quality               <int>     Speed-optimisation preset (recommended). Default: 0.
                                         0 = original MARS (best quality, slowest).
                                         1 = safe speedups (drop redundant refinement + fast guide tree).
-                                        2 = balanced (recommended; adds q-gram reference reduction).
+                                        2 = balanced (adds q-gram reference reduction; see known limitation below).
                                         3 = fastest (minimal references; may slightly loosen quality for
                                             short, highly-divergent inputs).
                                         Individual flags below override the preset when given after -Q.
@@ -64,6 +64,8 @@ BMC Genomics, vol. 18, no. 1, 2017, pp. 86.
 ```
 $ ./mars -a PROT -i IN.fasta -o OUT.fasta -q 3 -l 6 -P 1 -Q 1
 ```
+
+<b>Known limitation — landmark approximation (`-Q 2`, `-Q 3`, `-G R`)</b>: These presets replace the all-pairs initial comparison with comparisons against R reference sequences and derive every other pair's rotation and distance from them: the rotation is the circular median of the R reference-derived candidate differences, and the distance is the Euclidean distance between the R-dimensional reference-distance vectors. The derivation reads and overwrites the shared pairwise matrix <i>in place</i>: a later pair can read reference entries that an earlier pair already replaced with derived values, so the estimates depend on the order of derivation and are not computed from a frozen snapshot of the q-gram alignments. Consequences: (i) the estimated rotations need not be transitive even when the sequences share a true common frame (a median of pairwise candidate differences is not generally the difference of independently chosen medians); (ii) estimated distances and rotations can differ from those a snapshot-based derivation would produce, and the guide tree and final rotations inherit that difference; (iii) the magnitude of this effect has not been measured — isolating it would require a controlled snapshot-vs-live ablation. Running the derivation serially avoids data races but does not remove this dependency. Presets `-Q 0` and `-Q 1` (the latter the recommended default) do not use the landmark approximation and are unaffected; landmark presets are not recommended for short, highly-divergent peptide libraries. The manuscript's Supplementary stage-1 algorithm and dependency note document the same limitation and the measured quality trade-offs of these presets.
 
 <b>Build instructions</b>: This requires a C++ compiler, cmake, and the libraries sdsl-lite and SeqAn.
 ```
